@@ -70,10 +70,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post('/api/create-subscription', isAuthenticated, async (req: any, res) => {
     try {
-      if (!stripe) {
-        return res.status(503).json({ message: "Payment processing is not configured. Please contact support." });
-      }
-
       const userId = req.user.claims.sub;
       const { planId } = req.body;
       
@@ -93,47 +89,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "User already has an active subscription" });
       }
 
-      // Create or get Stripe customer
-      let stripeCustomer;
-      if (user.stripeCustomerId) {
-        stripeCustomer = await stripe.customers.retrieve(user.stripeCustomerId);
-      } else {
-        stripeCustomer = await stripe.customers.create({
-          email: user.email || undefined,
-          name: `${user.firstName || ''} ${user.lastName || ''}`.trim(),
-        });
-        user = await storage.updateUserStripeInfo(userId, stripeCustomer.id);
-      }
-
-      // Create Stripe subscription
-      const stripeSubscription = await stripe.subscriptions.create({
-        customer: stripeCustomer.id,
-        items: [{
-          price: plan.stripePriceId || undefined,
-        }],
-        payment_behavior: 'default_incomplete',
-        expand: ['latest_invoice.payment_intent'],
-      });
+      // For demo mode, create subscription directly without payment processing
+      const currentDate = new Date();
+      const nextMonth = new Date(currentDate);
+      nextMonth.setMonth(nextMonth.getMonth() + 1);
 
       // Save subscription to database
       const subscription = await storage.createSubscription({
         userId,
         planId,
-        stripeSubscriptionId: stripeSubscription.id,
-        status: stripeSubscription.status as any,
-        currentPeriodStart: new Date((stripeSubscription as any).current_period_start * 1000),
-        currentPeriodEnd: new Date((stripeSubscription as any).current_period_end * 1000),
+        stripeSubscriptionId: `demo_sub_${Date.now()}`,
+        status: 'active',
+        currentPeriodStart: currentDate,
+        currentPeriodEnd: nextMonth,
       });
 
-      // Update user's stripe subscription ID
-      await storage.updateUserStripeInfo(userId, stripeCustomer.id, stripeSubscription.id);
-
-      const invoice = stripeSubscription.latest_invoice as Stripe.Invoice;
-      const paymentIntent = (invoice as any).payment_intent as Stripe.PaymentIntent;
+      // Create a demo invoice record
+      await storage.createInvoice({
+        userId,
+        subscriptionId: subscription.id,
+        stripeInvoiceId: `demo_inv_${Date.now()}`,
+        number: `INV-${Date.now().toString().slice(-6)}`,
+        amount: plan.price,
+        currency: 'usd',
+        status: 'paid',
+        paidAt: currentDate,
+        dueDate: currentDate,
+        invoiceUrl: '#'
+      });
 
       res.json({
         subscriptionId: subscription.id,
-        clientSecret: paymentIntent.client_secret,
+        success: true,
+        message: "Subscription created successfully!"
       });
     } catch (error: any) {
       console.error("Error creating subscription:", error);
