@@ -8,10 +8,9 @@ import { X } from "lucide-react";
 
 // Make sure to call `loadStripe` outside of a component's render to avoid
 // recreating the `Stripe` object on every render.
-if (!import.meta.env.VITE_STRIPE_PUBLIC_KEY) {
-  throw new Error('Missing required Stripe key: VITE_STRIPE_PUBLIC_KEY');
-}
-const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY);
+const stripePromise = import.meta.env.VITE_STRIPE_PUBLIC_KEY 
+  ? loadStripe(import.meta.env.VITE_STRIPE_PUBLIC_KEY)
+  : null;
 
 interface CheckoutFormProps {
   subscriptionId: string;
@@ -89,6 +88,37 @@ export default function CheckoutForm({ subscriptionId, onSuccess, onCancel }: Ch
   const [clientSecret, setClientSecret] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
+
+  // Check if Stripe is configured
+  if (!stripePromise) {
+    return (
+      <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+        <Card className="w-full max-w-md">
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle>Payment Not Available</CardTitle>
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              onClick={onCancel}
+              data-testid="button-close-payment-unavailable"
+            >
+              <X className="w-4 h-4" />
+            </Button>
+          </CardHeader>
+          <CardContent>
+            <p className="text-muted-foreground">Payment processing is not configured. Please contact support to set up billing.</p>
+            <Button 
+              className="w-full mt-4" 
+              onClick={onCancel}
+              data-testid="button-close-payment-unavailable-ok"
+            >
+              OK
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   // In a real implementation, you would fetch the client secret from your backend
   // For now, we'll simulate this
