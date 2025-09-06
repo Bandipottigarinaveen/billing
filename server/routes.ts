@@ -5,13 +5,13 @@ import { storage } from "./storage";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { insertPlanSchema, insertSupportTicketSchema, insertTicketMessageSchema } from "@shared/schema";
 
-if (!process.env.STRIPE_SECRET_KEY) {
-  throw new Error('Missing required Stripe secret: STRIPE_SECRET_KEY');
+// Initialize Stripe only if API key is available
+let stripe: Stripe | null = null;
+if (process.env.STRIPE_SECRET_KEY) {
+  stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
+    apiVersion: "2024-06-20",
+  });
 }
-
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-  apiVersion: "2023-10-16",
-});
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -70,6 +70,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post('/api/create-subscription', isAuthenticated, async (req: any, res) => {
     try {
+      if (!stripe) {
+        return res.status(503).json({ message: "Payment processing is not configured. Please contact support." });
+      }
+
       const userId = req.user.claims.sub;
       const { planId } = req.body;
       
@@ -116,16 +120,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userId,
         planId,
         stripeSubscriptionId: stripeSubscription.id,
-        status: stripeSubscription.status,
-        currentPeriodStart: new Date(stripeSubscription.current_period_start * 1000),
-        currentPeriodEnd: new Date(stripeSubscription.current_period_end * 1000),
+        status: stripeSubscription.status as any,
+        currentPeriodStart: new Date((stripeSubscription.current_period_start as any) * 1000),
+        currentPeriodEnd: new Date((stripeSubscription.current_period_end as any) * 1000),
       });
 
       // Update user's stripe subscription ID
       await storage.updateUserStripeInfo(userId, stripeCustomer.id, stripeSubscription.id);
 
       const invoice = stripeSubscription.latest_invoice as Stripe.Invoice;
-      const paymentIntent = invoice.payment_intent as Stripe.PaymentIntent;
+      const paymentIntent = (invoice as any).payment_intent as Stripe.PaymentIntent;
 
       res.json({
         subscriptionId: subscription.id,
@@ -293,6 +297,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Webhook for Stripe events
   app.post('/api/webhook/stripe', async (req, res) => {
+    if (!stripe) {
+      console.log('Stripe webhook received but Stripe is not configured');
+      return res.status(503).json({ message: "Payment processing is not configured" });
+    }
+
     const sig = req.headers['stripe-signature'];
     let event;
 
