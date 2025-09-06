@@ -9,7 +9,7 @@ import { insertPlanSchema, insertSupportTicketSchema, insertTicketMessageSchema 
 let stripe: Stripe | null = null;
 if (process.env.STRIPE_SECRET_KEY) {
   stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
-    apiVersion: "2024-06-20",
+    apiVersion: "2025-08-27.basil",
   });
 }
 
@@ -121,8 +121,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         planId,
         stripeSubscriptionId: stripeSubscription.id,
         status: stripeSubscription.status as any,
-        currentPeriodStart: new Date((stripeSubscription.current_period_start as any) * 1000),
-        currentPeriodEnd: new Date((stripeSubscription.current_period_end as any) * 1000),
+        currentPeriodStart: new Date((stripeSubscription as any).current_period_start * 1000),
+        currentPeriodEnd: new Date((stripeSubscription as any).current_period_end * 1000),
       });
 
       // Update user's stripe subscription ID

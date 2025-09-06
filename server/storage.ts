@@ -107,14 +107,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   async createPlan(plan: InsertPlan): Promise<Plan> {
-    const [newPlan] = await db.insert(plans).values(plan).returning();
+    const [newPlan] = await db.insert(plans).values(plan as any).returning();
     return newPlan;
   }
 
   async updatePlan(id: string, plan: Partial<InsertPlan>): Promise<Plan> {
     const [updatedPlan] = await db
       .update(plans)
-      .set(plan)
+      .set(plan as any)
       .where(eq(plans.id, id))
       .returning();
     return updatedPlan;
