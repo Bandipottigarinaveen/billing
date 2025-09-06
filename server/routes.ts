@@ -40,6 +40,55 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Seed demo plans (for demo purposes)
+  app.post('/api/seed-plans', async (req, res) => {
+    try {
+      const demoPlans = [
+        {
+          name: "Starter",
+          description: "Perfect for individuals getting started",
+          price: "9.99",
+          stripePriceId: null,
+          features: ["Up to 5 users", "10GB storage", "Email support", "Basic API access"],
+          maxUsers: 5,
+          storage: "10GB",
+          support: "Email"
+        },
+        {
+          name: "Professional", 
+          description: "Ideal for growing teams and businesses",
+          price: "29.99",
+          stripePriceId: null,
+          features: ["Up to 25 users", "100GB storage", "Priority support", "Full API access", "Advanced analytics"],
+          maxUsers: 25,
+          storage: "100GB", 
+          support: "Priority"
+        },
+        {
+          name: "Enterprise",
+          description: "For large organizations with advanced needs",
+          price: "99.99",
+          stripePriceId: null,
+          features: ["Unlimited users", "1TB storage", "24/7 phone support", "Full API + Premium features", "Custom analytics", "Dedicated account manager"],
+          maxUsers: null,
+          storage: "1TB",
+          support: "24/7 Phone"
+        }
+      ];
+
+      const createdPlans = [];
+      for (const planData of demoPlans) {
+        const plan = await storage.createPlan(planData);
+        createdPlans.push(plan);
+      }
+
+      res.json({ message: "Demo plans created successfully", plans: createdPlans });
+    } catch (error) {
+      console.error("Error creating demo plans:", error);
+      res.status(500).json({ message: "Failed to create demo plans" });
+    }
+  });
+
   app.post('/api/plans', isAuthenticated, async (req: any, res) => {
     try {
       const user = await storage.getUser(req.user.claims.sub);

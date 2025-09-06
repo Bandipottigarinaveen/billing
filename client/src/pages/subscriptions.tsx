@@ -9,7 +9,7 @@ import Header from "@/components/layout/header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import CheckoutForm from "@/components/subscription/checkout-form";
+import MockCheckoutForm from "@/components/subscription/mock-checkout-form";
 import { CheckCircle, Crown, Zap, Shield } from "lucide-react";
 
 export default function Subscriptions() {
@@ -18,6 +18,7 @@ export default function Subscriptions() {
   const queryClient = useQueryClient();
   const [showCheckout, setShowCheckout] = useState(false);
   const [selectedPlanId, setSelectedPlanId] = useState<string | null>(null);
+  const [selectedPlan, setSelectedPlan] = useState<any>(null);
 
   // Redirect to login if not authenticated
   useEffect(() => {
@@ -50,8 +51,18 @@ export default function Subscriptions() {
       return await response.json();
     },
     onSuccess: (data) => {
-      setSelectedPlanId(data.subscriptionId);
-      setShowCheckout(true);
+      if (data.success) {
+        // Direct success, no checkout needed for demo
+        queryClient.invalidateQueries({ queryKey: ["/api/subscription"] });
+        toast({
+          title: "Success! 🎉",
+          description: "Your subscription has been activated!",
+          variant: "default",
+        });
+      } else {
+        setSelectedPlanId(data.subscriptionId);
+        setShowCheckout(true);
+      }
     },
     onError: (error) => {
       if (isUnauthorizedError(error)) {
@@ -92,7 +103,10 @@ export default function Subscriptions() {
       return;
     }
     
-    createSubscriptionMutation.mutate(planId);
+    const plan = plans?.find((p: any) => p.id === planId);
+    setSelectedPlan(plan);
+    setSelectedPlanId(planId);
+    setShowCheckout(true);
   };
 
   const getPlanIcon = (planName: string) => {
@@ -336,21 +350,19 @@ export default function Subscriptions() {
 
       {/* Checkout Modal */}
       {showCheckout && selectedPlanId && (
-        <CheckoutForm 
-          subscriptionId={selectedPlanId}
+        <MockCheckoutForm 
+          planName={selectedPlan?.name || "Plan"}
+          planPrice={selectedPlan?.price || "0"}
           onSuccess={() => {
+            createSubscriptionMutation.mutate(selectedPlanId!);
             setShowCheckout(false);
             setSelectedPlanId(null);
-            queryClient.invalidateQueries({ queryKey: ["/api/subscription"] });
-            toast({
-              title: "Success",
-              description: "Your subscription has been activated!",
-              variant: "default",
-            });
+            setSelectedPlan(null);
           }}
           onCancel={() => {
             setShowCheckout(false);
             setSelectedPlanId(null);
+            setSelectedPlan(null);
           }}
         />
       )}
